@@ -1,0 +1,78 @@
+name: Nano Banana Plugin iOS Build
+run-name: "[Nano Banana Plugin] iOS IPA"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned iOS IPA
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Apply Nano Banana plugin
+        run: bash nano-banana-plugin/apply-plugin.sh "$GITHUB_WORKSPACE"
+
+      - name: Generate Xcode project
+        working-directory: iOS
+        run: xcodegen generate --spec project.yml
+
+      - name: Build and package unsigned IPA
+        id: package
+        working-directory: iOS
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"]+)"?/\1/p' project.yml | head -n 1)
+          if [[ -z "$version" ]]; then
+            echo "::error::Could not determine MARKETING_VERSION from project.yml."
+            exit 1
+          fi
+
+          xcodebuild \
+            -project GGGateway.xcodeproj \
+            -scheme GGGateway \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          app_path="build/DerivedData/Build/Products/Release-iphoneos/GGGateway.app"
+          test -d "$app_path"
+          ipa_name="GGGateway-NanoBanana-iOS-v${version}.ipa"
+          rm -rf build/Payload
+          rm -f "build/$ipa_name"
+          mkdir -p build/Payload
+          cp -R "$app_path" build/Payload/
+          (cd build && zip -qry "$ipa_name" Payload)
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GGGateway-NanoBanana-iOS-v${{ steps.package.outputs.version }}
+          path: iOS/build/GGGateway-NanoBanana-iOS-v${{ steps.package.outputs.version }}.ipa
+          if-no-files-found: error
+          retention-days: 14
