@@ -239,10 +239,10 @@ index 0000000..53822b8
 +}
 diff --git a/iOS/Sources/NanoBananaPlugin/NanoBananaWireDecoder.swift b/iOS/Sources/NanoBananaPlugin/NanoBananaWireDecoder.swift
 new file mode 100644
-index 0000000..d6c53c8
+index 0000000..3ec2fdb
 --- /dev/null
 +++ b/iOS/Sources/NanoBananaPlugin/NanoBananaWireDecoder.swift
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,92 @@
 +import Foundation
 +
 +extension MakerSuiteWireDecoder {
@@ -283,7 +283,7 @@ index 0000000..d6c53c8
 +            if let imageArr = content[1], case .array = imageArr,
 +               let base64 = imageArr[1]?.stringValue, !base64.isEmpty {
 +                let mime = imageArr[4]?.stringValue ?? "image/png"
-+                parts.append(GeminiPartDecoded(inlineData: .init(mimeType: mime, data: base64)))
++                parts.append(GeminiPartDecoded(inlineData: (mimeType: mime, data: base64)))
 +            }
 +            if let thoughtArr = content[9], case .array = thoughtArr {
 +                let sig = thoughtArr[0]?.stringValue
@@ -328,8 +328,9 @@ index 0000000..d6c53c8
 +            finishMessage: nil,
 +            promptFeedback: nil,
 +            usageMetadata: usage,
-+            groundingMetadata: nil,
 +            responseID: responseID,
++            groundingMetadata: nil,
++            hasCandidate: !parts.isEmpty || finishReason != nil,
 +            continuationToken: nil
 +        )
 +    }

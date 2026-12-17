@@ -38,7 +38,7 @@ extension MakerSuiteWireDecoder {
             if let imageArr = content[1], case .array = imageArr,
                let base64 = imageArr[1]?.stringValue, !base64.isEmpty {
                 let mime = imageArr[4]?.stringValue ?? "image/png"
-                parts.append(GeminiPartDecoded(inlineData: .init(mimeType: mime, data: base64)))
+                parts.append(GeminiPartDecoded(inlineData: (mimeType: mime, data: base64)))
             }
             if let thoughtArr = content[9], case .array = thoughtArr {
                 let sig = thoughtArr[0]?.stringValue
@@ -83,8 +83,9 @@ extension MakerSuiteWireDecoder {
             finishMessage: nil,
             promptFeedback: nil,
             usageMetadata: usage,
-            groundingMetadata: nil,
             responseID: responseID,
+            groundingMetadata: nil,
+            hasCandidate: !parts.isEmpty || finishReason != nil,
             continuationToken: nil
         )
     }
